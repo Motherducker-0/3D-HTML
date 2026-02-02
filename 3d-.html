@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>3D renderer Html</title>
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    #controls {
+      position: absolute;
+      top: 10px; left: 10px;
+      background: rgba(255,255,255,0.85);
+      padding: 10px;
+      border-radius: 8px;
+    }
+    label { display: block; margin: 5px 0 2px; }
+    span { font-weight: bold; margin-left: 5px; }
+  </style>
+</head>
+<body>
+<div id="controls">
+  <label>Color: <input type="color" id="color" value="#FFFFFF"></label>
+  <label>Metalness: 
+    <input type="range" id="metalness" min="0" max="200" step="0.01">
+    <span id="metalnessValue">1</span>
+  </label>
+  <label>Roughness: 
+    <input type="range" id="roughness" min="0" max="200" step="0.01">
+    <span id="roughnessValue">0</span>
+  </label>
+  <label>Reflection Intensity: 
+    <input type="range" id="reflect" min="0" max="200" step="0.01">
+    <span id="reflectValue">10</span>
+  </label>
+  <label>Shape:
+    <select id="shape">
+      <option value="box" selected>Box</option>
+      <option value="sphere">Sphere</option>
+      <option value="cone">Cone</option>
+      <option value="cylinder">Cylinder</option>
+      <option value="torus">Torus</option>
+    </select>
+  </label>
+  <label>Rotation Axis:
+    <select id="axis">
+      <option value="x">X</option>
+      <option value="y" selected>Y</option>
+      <option value="z">Z</option>
+      <option value="xy">X & Y</option>
+      <option value="xyz">X, Y & Z</option>
+    </select>
+  </label>
+  <label>Rotation Speed: <input type="range" id="speed" min="0" max="0.2" step="0.001" value="0.01">
+    <span id="speedValue">0.01</span>
+  </label>
+  <button id="reset">Reset to Default</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.154.0/build/three.min.js"></script>
+<script>
+  // Scene, camera, renderer
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.1, 1000);
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  document.body.appendChild(renderer.domElement);
+
+  // Lights
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+  scene.add(ambientLight);
+  const pointLight = new THREE.PointLight(0xffffff, 1);
+  pointLight.position.set(5,5,5);
+  scene.add(pointLight);
+
+  camera.position.z = 5;
+
+  // Environment map
+  const cubeTextureLoader = new THREE.CubeTextureLoader();
+  const envMap = cubeTextureLoader.load([
+    'https://threejs.org/examples/textures/cube/Bridge2/posx.jpg',
+    'https://threejs.org/examples/textures/cube/Bridge2/negx.jpg',
+    'https://threejs.org/examples/textures/cube/Bridge2/posy.jpg',
+    'https://threejs.org/examples/textures/cube/Bridge2/negy.jpg',
+    'https://threejs.org/examples/textures/cube/Bridge2/posz.jpg',
+    'https://threejs.org/examples/textures/cube/Bridge2/negz.jpg'
+  ]);
+  scene.background = envMap;
+
+  // Defaults
+  const defaults = {
+    color: '#00ff00',
+    metalness: 1,
+    roughness: 0,
+    reflection: 10,
+    shape: 'box',
+    axis: 'y',
+    speed: 0.01
+  };
+
+  // Material
+  const material = new THREE.MeshPhysicalMaterial({
+    color: defaults.color,
+    metalness: defaults.metalness,
+    roughness: defaults.roughness,
+    envMap: envMap,
+    envMapIntensity: defaults.reflection,
+    clearcoat: 1,
+    clearcoatRoughness: 0
+  });
+
+  // Geometry & mesh
+  let geometry = new THREE.BoxGeometry();
+  let mesh = new THREE.Mesh(geometry, material);
+  scene.add(mesh);
+
+  // Rotation
+  let rotationAxis = defaults.axis;
+  let rotationSpeed = defaults.speed;
+
+  function animate() {
+    requestAnimationFrame(animate);
+    if(rotationAxis.includes('x')) mesh.rotation.x += rotationSpeed;
+    if(rotationAxis.includes('y')) mesh.rotation.y += rotationSpeed;
+    if(rotationAxis.includes('z')) mesh.rotation.z += rotationSpeed;
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  // Window resize
+  window.addEventListener('resize', () => {
+    camera.aspect = window.innerWidth/window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Controls
+  const colorInput = document.getElementById('color');
+  const metalnessInput = document.getElementById('metalness');
+  const roughnessInput = document.getElementById('roughness');
+  const reflectInput = document.getElementById('reflect');
+  const shapeSelect = document.getElementById('shape');
+  const axisSelect = document.getElementById('axis');
+  const speedInput = document.getElementById('speed');
+  const resetButton = document.getElementById('reset');
+
+  const metalnessValue = document.getElementById('metalnessValue');
+  const roughnessValue = document.getElementById('roughnessValue');
+  const reflectValue = document.getElementById('reflectValue');
+  const speedValue = document.getElementById('speedValue');
+
+  // Initialize inputs
+  colorInput.value = defaults.color;
+  metalnessInput.value = defaults.metalness;
+  roughnessInput.value = defaults.roughness;
+  reflectInput.value = defaults.reflection;
+  axisSelect.value = defaults.axis;
+  speedInput.value = defaults.speed;
+
+  metalnessValue.innerText = metalnessInput.value;
+  roughnessValue.innerText = roughnessInput.value;
+  reflectValue.innerText = reflectInput.value;
+  speedValue.innerText = speedInput.value;
+
+  // Input events
+  colorInput.addEventListener('input', () => material.color.set(colorInput.value));
+  metalnessInput.addEventListener('input', () => {
+    material.metalness = parseFloat(metalnessInput.value);
+    metalnessValue.innerText = metalnessInput.value;
+  });
+  roughnessInput.addEventListener('input', () => {
+    material.roughness = parseFloat(roughnessInput.value);
+    roughnessValue.innerText = roughnessInput.value;
+  });
+  reflectInput.addEventListener('input', () => {
+    material.envMapIntensity = parseFloat(reflectInput.value);
+    reflectValue.innerText = reflectInput.value;
+  });
+  axisSelect.addEventListener('change', () => rotationAxis = axisSelect.value);
+  speedInput.addEventListener('input', () => {
+    rotationSpeed = parseFloat(speedInput.value);
+    speedValue.innerText = speedInput.value;
+  });
+
+  shapeSelect.addEventListener('change', () => {
+    scene.remove(mesh);
+    switch(shapeSelect.value){
+      case 'box': geometry = new THREE.BoxGeometry(); break;
+      case 'sphere': geometry = new THREE.SphereGeometry(1,32,32); break;
+      case 'cone': geometry = new THREE.ConeGeometry(1,2,32); break;
+      case 'cylinder': geometry = new THREE.CylinderGeometry(1,1,2,32); break;
+      case 'torus': geometry = new THREE.TorusGeometry(1,0.4,16,100); break;
+    }
+    mesh = new THREE.Mesh(geometry, material);
+    scene.add(mesh);
+  });
+
+  // Reset
+  resetButton.addEventListener('click', () => {
+    colorInput.value = defaults.color;
+    metalnessInput.value = defaults.metalness;
+    roughnessInput.value = defaults.roughness;
+    reflectInput.value = defaults.reflection;
+    shapeSelect.value = defaults.shape;
+    axisSelect.value = defaults.axis;
+    speedInput.value = defaults.speed;
+
+    material.color.set(defaults.color);
+    material.metalness = defaults.metalness;
+    material.roughness = defaults.roughness;
+    material.envMapIntensity = defaults.reflection;
+
+    rotationAxis = defaults.axis;
+    rotationSpeed = defaults.speed;
+
+    metalnessValue.innerText = defaults.metalness;
+    roughnessValue.innerText = defaults.roughness;
+    reflectValue.innerText = defaults.reflection;
+    speedValue.innerText = defaults.speed;
+
+    scene.remove(mesh);
+    geometry = new THREE.BoxGeometry();
+    mesh = new THREE.Mesh(geometry, material);
+    scene.add(mesh);
+  });
+</script>
+</body>
+</html>
